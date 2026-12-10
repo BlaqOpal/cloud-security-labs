@@ -1,0 +1,11 @@
+2026-12-10T06:12:01.120113+00:00 target01 sshd[2211]: Failed password for root from 203.0.113.50 port 51122 ssh2
+2026-12-10T06:12:04.331902+00:00 target01 sshd[2213]: Invalid user admin from 203.0.113.50 port 51130
+2026-12-10T06:12:06.331954+00:00 target01 sshd[2213]: Failed password for invalid user admin from 203.0.113.50 port 51130 ssh2
+2026-12-10T06:12:10.774120+00:00 target01 sshd[2215]: Failed password for invalid user oracle from 203.0.113.50 port 51141 ssh2
+2026-12-10T06:12:14.002231+00:00 target01 sshd[2217]: Failed password for invalid user test from 203.0.113.50 port 51152 ssh2
+2026-12-10T06:12:18.552310+00:00 target01 sshd[2219]: Failed password for invalid user ubuntu from 203.0.113.50 port 51160 ssh2
+2026-12-10T06:12:22.910044+00:00 target01 sshd[2221]: Failed password for root from 203.0.113.50 port 51171 ssh2
+2026-12-10T06:12:31.482901+00:00 target01 sshd[2224]: Accepted password for root from 203.0.113.50 port 51190 ssh2
+2026-12-10T07:40:05.100200+00:00 target01 sshd[2890]: Failed password for ops from 198.51.100.7 port 40222 ssh2
+2026-12-10T07:40:21.610031+00:00 target01 sshd[2893]: Accepted publickey for ops from 198.51.100.7 port 40230 ssh2
+2026-12-10T07:55:00.000001+00:00 target01 CRON[3100]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)

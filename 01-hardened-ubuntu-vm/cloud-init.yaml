@@ -1,0 +1,96 @@
+#cloud-config
+# Hardened Ubuntu 24.04 baseline for a Multipass VM.
+# __SSH_PUBLIC_KEY__ is replaced by launch.py with your public key.
+hostname: hardened01
+manage_etc_hosts: true
+
+package_update: true
+package_upgrade: true
+packages:
+  - ufw
+  - fail2ban
+  - python3-systemd
+  - auditd
+  - unattended-upgrades
+  - python3
+
+users:
+  - name: ops
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __SSH_PUBLIC_KEY__
+
+write_files:
+  # SSH: keys only, no root, short grace time, few attempts.
+  # "ubuntu" stays allowed because Multipass itself connects as that user.
+  - path: /etc/ssh/sshd_config.d/99-hardening.conf
+    permissions: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PubkeyAuthentication yes
+      X11Forwarding no
+      MaxAuthTries 3
+      LoginGraceTime 30
+      ClientAliveInterval 300
+      ClientAliveCountMax 2
+      AllowUsers ops ubuntu
+
+  # fail2ban reads the systemd journal, so it does not depend on /var/log/auth.log existing.
+  - path: /etc/fail2ban/jail.d/sshd.local
+    permissions: "0644"
+    content: |
+      [sshd]
+      enabled = true
+      backend = systemd
+      maxretry = 3
+      findtime = 10m
+      bantime = 1h
+
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+  - path: /etc/sysctl.d/99-hardening.conf
+    permissions: "0644"
+    content: |
+      net.ipv4.conf.all.rp_filter = 1
+      net.ipv4.conf.default.rp_filter = 1
+      net.ipv4.conf.all.accept_redirects = 0
+      net.ipv6.conf.all.accept_redirects = 0
+      net.ipv4.conf.all.send_redirects = 0
+      net.ipv4.conf.all.accept_source_route = 0
+      net.ipv4.tcp_syncookies = 1
+      net.ipv4.icmp_echo_ignore_broadcasts = 1
+      kernel.randomize_va_space = 2
+      kernel.kptr_restrict = 2
+
+  # Audit trail for changes to accounts, sudo and SSH settings.
+  - path: /etc/audit/rules.d/99-hardening.rules
+    permissions: "0640"
+    content: |
+      -w /etc/passwd -p wa -k identity
+      -w /etc/shadow -p wa -k identity
+      -w /etc/sudoers -p wa -k sudoers
+      -w /etc/sudoers.d/ -p wa -k sudoers
+      -w /etc/ssh/sshd_config -p wa -k sshd
+      -w /etc/ssh/sshd_config.d/ -p wa -k sshd
+
+runcmd:
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw limit 22/tcp
+  - ufw --force enable
+  - sysctl --system
+  - augenrules --load
+  - systemctl enable --now auditd
+  - systemctl enable --now fail2ban
+  - passwd -l root
+  - sshd -t
+  - systemctl restart ssh

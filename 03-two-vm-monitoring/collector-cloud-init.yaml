@@ -1,0 +1,82 @@
+#cloud-config
+# Log collector: receives auth logs from the target VMs over syslog (TCP 514) and
+# runs the detector every five minutes. launch.py fills in __SSH_PUBLIC_KEY__,
+# opens port 514 for each target's IP address, and installs the detector.
+hostname: collector
+manage_etc_hosts: true
+
+package_update: true
+package_upgrade: true
+packages:
+  - rsyslog
+  - ufw
+  - cron
+  - python3
+
+users:
+  - name: ops
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __SSH_PUBLIC_KEY__
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-hardening.conf
+    permissions: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PubkeyAuthentication yes
+      MaxAuthTries 3
+      AllowUsers ops ubuntu
+
+  # Receive syslog over TCP and keep only authentication messages, one folder per
+  # sender. The folder name is the sender's IP address taken from the connection,
+  # not the hostname inside the message, because the hostname is chosen by the
+  # sender and must never become part of a file path.
+  - path: /etc/rsyslog.d/10-receive.conf
+    permissions: "0644"
+    content: |
+      module(load="imtcp")
+      input(type="imtcp" port="514")
+      template(name="RemoteAuth" type="string" string="/var/log/remote/%fromhost-ip%/auth.log")
+      if ($inputname == "imtcp") and ($syslogfacility-text == "auth" or $syslogfacility-text == "authpriv") then {
+          action(type="omfile" dynaFile="RemoteAuth" dirCreateMode="0750" fileCreateMode="0640")
+          stop
+      }
+
+  - path: /etc/logrotate.d/remote-auth
+    permissions: "0644"
+    content: |
+      /var/log/remote/*/auth.log {
+          weekly
+          rotate 8
+          compress
+          missingok
+          notifempty
+          sharedscripts
+          postrotate
+              /usr/lib/rsyslog/rsyslog-rotate
+          endscript
+      }
+
+  # The detector appends each new alert once to a JSON-lines file.
+  - path: /etc/cron.d/lab-detector
+    permissions: "0644"
+    content: |
+      */5 * * * * root /usr/bin/python3 /usr/local/bin/lab_detector.py /var/log/remote --alerts-file /var/log/lab-alerts.jsonl >/dev/null 2>&1
+
+runcmd:
+  # No "limit" on SSH here: the launcher makes several quick SSH calls, which limit would throttle.
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw allow 22/tcp
+  - ufw --force enable
+  - mkdir -p /var/log/remote
+  - rsyslogd -N1
+  - systemctl restart rsyslog
+  - sshd -t
+  - systemctl restart ssh

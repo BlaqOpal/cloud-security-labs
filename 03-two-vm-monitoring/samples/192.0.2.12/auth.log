@@ -1,0 +1,5 @@
+2026-12-10T06:12:44.200100+00:00 target02 sshd[1801]: Failed password for root from 203.0.113.50 port 52001 ssh2
+2026-12-10T06:12:47.480210+00:00 target02 sshd[1803]: Failed password for invalid user admin from 203.0.113.50 port 52010 ssh2
+2026-12-10T06:12:50.911330+00:00 target02 sshd[1805]: Failed password for invalid user postgres from 203.0.113.50 port 52022 ssh2
+2026-12-10T09:00:12.000100+00:00 target02 sshd[2001]: Failed password for ops from 192.0.2.99 port 33001 ssh2
+2026-12-10T09:00:19.000100+00:00 target02 sshd[2003]: Failed password for ops from 192.0.2.99 port 33009 ssh2

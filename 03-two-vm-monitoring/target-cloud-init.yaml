@@ -1,0 +1,46 @@
+#cloud-config
+# Monitored server: key-only SSH behind a rate-limited firewall, and every
+# authentication log line is forwarded to the collector.
+# launch.py fills in __SSH_PUBLIC_KEY__ and __COLLECTOR_IP__.
+package_update: true
+package_upgrade: true
+packages:
+  - rsyslog
+  - ufw
+
+users:
+  - name: ops
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __SSH_PUBLIC_KEY__
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-hardening.conf
+    permissions: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PubkeyAuthentication yes
+      MaxAuthTries 3
+      AllowUsers ops ubuntu
+
+  # The queue keeps messages on disk and retries forever if the collector is
+  # briefly unreachable, so a collector restart does not lose log lines.
+  - path: /etc/rsyslog.d/90-forward-auth.conf
+    permissions: "0644"
+    content: |
+      auth,authpriv.* action(type="omfwd" target="__COLLECTOR_IP__" port="514" protocol="tcp" action.resumeRetryCount="-1" queue.type="LinkedList" queue.size="10000" queue.filename="fwd_auth" queue.saveOnShutdown="on")
+
+runcmd:
+  - ufw default deny incoming
+  - ufw default allow outgoing
+  - ufw limit 22/tcp
+  - ufw --force enable
+  - rsyslogd -N1
+  - systemctl restart rsyslog
+  - sshd -t
+  - systemctl restart ssh

@@ -1,0 +1,5 @@
+certs/
+secrets/
+__pycache__/
+*.pyc
+resolved.json
